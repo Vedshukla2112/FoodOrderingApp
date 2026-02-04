@@ -1,0 +1,215 @@
+﻿@model List<FoodOrderingApp.Models.FoodItem>
+@using System.Linq
+
+@{
+    ViewData["Title"] = "Home";
+
+    var selectedCuisine = ViewData["SelectedCuisine"]?.ToString() ?? "All";
+    var sortBy = Context.Request.Query["sort"].ToString();
+    var filterBy = Context.Request.Query["filter"].ToString();
+    var cart = ViewBag.Cart as List<FoodOrderingApp.Models.CartItem>;
+}
+
+@functions {
+    double GetRating(int id)
+    {
+        var rating = ((id % 30) / 10.0) + 2.5;
+        return rating > 5 ? 5 : rating;
+    }
+
+    int GetReviewCount(int id) => (id % 200) + 20;
+
+    bool IsBestSeller(double rating) => rating >= 4.0;
+    bool IsTopRated(double rating) => rating >= 4.5;
+    bool IsRecommended(int id) => id % 5 == 0;
+
+    string GetRatingColor(double rating)
+    {
+        if (rating >= 4.5) return "text-success";
+        if (rating >= 3.5) return "text-warning";
+        return "text-danger";
+    }
+}
+
+<h2 class="mb-4">🍽️ Food Menu</h2>
+
+<!-- FILTER BAR -->
+<form method="get" asp-action="Index" class="mb-4">
+    <div class="row g-3 align-items-end">
+
+        <!-- CUISINE -->
+        <div class="col-md-3">
+            <label class="form-label fw-bold">Cuisine</label>
+            <select name="cuisine" class="form-select" onchange="this.form.submit()">
+                <option value="All" selected="@(selectedCuisine == "All")">All</option>
+                <option value="Indian" selected="@(selectedCuisine == "Indian")">Indian</option>
+                <option value="Italian" selected="@(selectedCuisine == "Italian")">Italian</option>
+                <option value="Chinese" selected="@(selectedCuisine == "Chinese")">Chinese</option>
+                <option value="Mexican" selected="@(selectedCuisine == "Mexican")">Mexican</option>
+                <option value="American" selected="@(selectedCuisine == "American")">American</option>
+            </select>
+        </div>
+
+        <!-- TAG FILTER -->
+        <div class="col-md-3">
+            <label class="form-label fw-bold">Filter By</label>
+            <select name="filter" class="form-select" onchange="this.form.submit()">
+                <option value="">All</option>
+                <option value="bestseller" selected="@(filterBy == "bestseller")">🔥 Best Sellers</option>
+                <option value="toprated" selected="@(filterBy == "toprated")">⭐ Top Rated</option>
+                <option value="recommended" selected="@(filterBy == "recommended")">✅ Recommended</option>
+            </select>
+        </div>
+
+        <!-- SORT -->
+        <div class="col-md-3">
+            <label class="form-label fw-bold">Sort By</label>
+            <select name="sort" class="form-select" onchange="this.form.submit()">
+                <option value="">Default</option>
+                <option value="rating" selected="@(sortBy == "rating")">Rating (High → Low)</option>
+                <option value="priceLow" selected="@(sortBy == "priceLow")">Price (Low → High)</option>
+                <option value="priceHigh" selected="@(sortBy == "priceHigh")">Price (High → Low)</option>
+            </select>
+        </div>
+
+        <!-- RESET -->
+        <div class="col-md-3 d-grid">
+            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">
+                🔄 Reset Filters
+            </a>
+        </div>
+
+    </div>
+</form>
+
+@{
+    var filtered = Model.AsEnumerable();
+
+    if (filterBy == "bestseller")
+        filtered = filtered.Where(i => IsBestSeller(GetRating(i.Id)));
+    else if (filterBy == "toprated")
+        filtered = filtered.Where(i => IsTopRated(GetRating(i.Id)));
+    else if (filterBy == "recommended")
+        filtered = filtered.Where(i => IsRecommended(i.Id));
+
+    if (sortBy == "rating")
+        filtered = filtered.OrderByDescending(i => GetRating(i.Id));
+    else if (sortBy == "priceLow")
+        filtered = filtered.OrderBy(i => i.Price);
+    else if (sortBy == "priceHigh")
+        filtered = filtered.OrderByDescending(i => i.Price);
+}
+
+@if (!filtered.Any())
+{
+    <div class="alert alert-warning">
+        No food items match the selected filters.
+    </div>
+}
+else
+{
+    <div class="row">
+        @foreach (var item in filtered)
+        {
+            var cartItem = cart?.FirstOrDefault(c => c.Food.Id == item.Id);
+            var rating = GetRating(item.Id);
+            var reviewCount = GetReviewCount(item.Id);
+            var ratingColor = GetRatingColor(rating);
+
+            <div class="col-sm-6 col-md-4 col-lg-3 mb-4">
+                <div class="card h-100 shadow-sm position-relative">
+
+                    <!-- TAG BADGES -->
+                    <div class="position-absolute top-0 start-0 m-2 d-flex flex-column gap-1">
+                        @if (IsTopRated(rating))
+                        {
+                            <span class="badge bg-primary">⭐ Top Rated</span>
+                        }
+                        @if (IsBestSeller(rating))
+                        {
+                            <span class="badge bg-danger">🔥 Best Seller</span>
+                        }
+                        @if (IsRecommended(item.Id))
+                        {
+                            <span class="badge bg-success">✅ Recommended</span>
+                        }
+                    </div>
+
+                    <img src="@item.ImageUrl"
+                         class="card-img-top"
+                         alt="@item.Name"
+                         style="height:180px; object-fit:cover;" />
+
+                    <div class="card-body d-flex flex-column">
+                        <h5 class="card-title">@item.Name</h5>
+                        <p class="fw-bold mb-1">₹@item.Price</p>
+
+                        <div class="mb-2">
+                            @{
+                                int fullStars = (int)rating;
+                            }
+                            @for (int i = 0; i < fullStars; i++)
+                            {
+                                <span class="text-warning">★</span>
+                            }
+                            @if (rating - fullStars >= 0.5)
+                            {
+                                <span class="text-warning">☆</span>
+                            }
+                            <span class="@ratingColor ms-1 fw-semibold">
+                                @rating.ToString("0.0")
+                            </span>
+                            <span class="text-muted">(@reviewCount)</span>
+                        </div>
+
+                        @if (cartItem == null)
+                        {
+                            <a asp-controller="Cart"
+                               asp-action="AddToCart"
+                               asp-route-id="@item.Id"
+                               asp-route-cuisine="@selectedCuisine"
+                               class="btn btn-primary mt-auto">
+                                Add to Cart
+                            </a>
+                        }
+                        else
+                        {
+                            <div class="d-flex align-items-center gap-2 mt-auto">
+                                <a asp-controller="Cart"
+                                   asp-action="Decrease"
+                                   asp-route-id="@item.Id"
+                                   asp-route-cuisine="@selectedCuisine"
+                                   class="btn btn-sm btn-outline-secondary">−</a>
+
+                                <span class="fw-bold">@cartItem.Quantity</span>
+
+                                <a asp-controller="Cart"
+                                   asp-action="Increase"
+                                   asp-route-id="@item.Id"
+                                   asp-route-cuisine="@selectedCuisine"
+                                   class="btn btn-sm btn-outline-secondary">+</a>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+<script>
+    // Save scroll position before leaving page
+    document.querySelectorAll('a').forEach(link => {
+        link.addEventListener('click', () => {
+            sessionStorage.setItem('scrollY', window.scrollY);
+        });
+    });
+
+    // Restore scroll position after reload
+    window.addEventListener('load', () => {
+        const scrollY = sessionStorage.getItem('scrollY');
+        if (scrollY !== null) {
+            window.scrollTo(0, parseInt(scrollY));
+            sessionStorage.removeItem('scrollY');
+        }
+    });
+</script>

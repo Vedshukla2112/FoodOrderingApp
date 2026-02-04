@@ -1,0 +1,76 @@
+﻿@model List<FoodOrderingApp.Models.CartItem>
+
+@{
+    ViewData["Title"] = "Cart";
+}
+
+<h2 class="mb-4">🛒 Your Cart</h2>
+
+@if (Model == null || Model.Count == 0)
+{
+    <div class="alert alert-info">
+        Your cart is empty.
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-bordered align-middle">
+            <thead class="table-dark">
+                <tr>
+                    <th>Food</th>
+                    <th>Price</th>
+                    <th>Qty</th>
+                    <th>Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td>@item.Food.Name</td>
+                        <td>₹@item.Food.Price</td>
+                        <td class="d-flex align-items-center gap-2">
+                            <a asp-controller="Cart"
+                               asp-action="Decrease"
+                               asp-route-id="@item.Food.Id"
+                               class="btn btn-sm btn-outline-secondary">
+                                −
+                            </a>
+
+                            <span class="fw-bold">@item.Quantity</span>
+
+                            <a asp-controller="Cart"
+                               asp-action="Increase"
+                               asp-route-id="@item.Food.Id"
+                               class="btn btn-sm btn-outline-secondary">
+                                +
+                            </a>
+                        </td>
+
+                        <td class="fw-bold">
+                            ₹@(item.Food.Price* item.Quantity)
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- CART TOTAL -->
+    <div class="d-flex justify-content-end mt-3">
+        <h4>
+            Total:
+            <span class="fw-bold">₹@ViewBag.CartTotal</span>
+        </h4>
+    </div>
+
+    <!-- PAYMENT BUTTON -->
+    <div class="d-flex justify-content-end mt-2">
+        <a asp-controller="Payment"
+           asp-action="Index"
+           class="btn btn-success btn-lg">
+            Proceed to Payment
+        </a>
+    </div>
+}

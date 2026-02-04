@@ -1,0 +1,146 @@
+﻿@model FoodOrderingApp.Models.Order
+
+@{
+    ViewData["Title"] = "Order Confirmation";
+}
+
+<h2 class="mb-4">🎉 Order Confirmed</h2>
+
+<p><strong>Name:</strong> @Model.CustomerName</p>
+<p><strong>Address:</strong> @Model.Address</p>
+<p><strong>Payment Method:</strong> @Model.PaymentMethod</p>
+
+<hr />
+
+<h4 class="mb-2">🚚 Delivery Progress</h4>
+
+<p class="fw-semibold mb-2">
+    ⏱️ Estimated delivery in <span id="etaText">--</span> min
+</p>
+
+<!-- PROGRESS BAR -->
+<div class="progress mb-3" style="height: 25px;">
+    <div id="deliveryProgressBar"
+         class="progress-bar progress-bar-striped progress-bar-animated bg-success"
+         role="progressbar"
+         style="width: 0%;">
+        <span id="progressText">0%</span>
+    </div>
+</div>
+
+<!-- STATUS STEPS (UI STATES) -->
+<ul class="list-group mb-3" id="deliveryTracker">
+    <li class="list-group-item" data-step="0">✅ Order Received</li>
+    <li class="list-group-item" data-step="1">👨‍🍳 Preparing</li>
+    <li class="list-group-item" data-step="3">🛵 Out for Delivery</li>
+    <li class="list-group-item" data-step="5">📦 Delivered</li>
+</ul>
+
+<!-- DEMO BUTTON -->
+<button class="btn btn-outline-primary mb-4" onclick="advanceDelivery()">
+    ▶️ Demo: Advance Status
+</button>
+
+<hr />
+
+<h4>🧾 Order Details</h4>
+
+<table class="table table-bordered mt-3">
+    <thead class="table-dark">
+        <tr>
+            <th>Food</th>
+            <th>Quantity</th>
+            <th>Price</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model.Items)
+        {
+            <tr>
+                <td>@item.Food.Name</td>
+                <td>@item.Quantity</td>
+                <td>₹@(item.Food.Price* item.Quantity)</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<h4 class="mt-3">Total Paid: ₹@Model.TotalAmount</h4>
+
+<script>
+    const STEP_KEY = "deliveryStep";
+    const PROGRESS_KEY = "deliveryProgress";
+    const DURATION_KEY = "deliveryDuration";
+    const START_KEY = "deliveryStart";
+
+    // 🔁 RESET DELIVERY STATE ON CONFIRMATION LOAD (NEW ORDER)
+    localStorage.removeItem(STEP_KEY);
+    localStorage.removeItem(PROGRESS_KEY);
+    localStorage.removeItem(DURATION_KEY);
+    localStorage.removeItem(START_KEY);
+
+    const PROGRESS_RANGES = [
+        [0, 0],        // Order received
+        [10, 25],      // Preparing (early)
+        [30, 45],      // Preparing (late)
+        [55, 70],      // Out for delivery (early)
+        [75, 90],      // Out for delivery (late)
+        [100, 100]     // Delivered
+    ];
+
+    function randomInRange(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function initDelivery() {
+        const duration = Math.floor(Math.random() * 11) + 25; // 25–35 min
+        localStorage.setItem(DURATION_KEY, duration);
+
+        localStorage.setItem(STEP_KEY, 0);
+        localStorage.setItem(PROGRESS_KEY, 0);
+        localStorage.setItem(START_KEY, Date.now());
+
+        renderDelivery();
+    }
+
+    function renderDelivery() {
+        const step = parseInt(localStorage.getItem(STEP_KEY));
+        const progress = parseInt(localStorage.getItem(PROGRESS_KEY));
+        const duration = parseInt(localStorage.getItem(DURATION_KEY));
+        const start = parseInt(localStorage.getItem(START_KEY));
+
+        const elapsed = Math.floor((Date.now() - start) / 60000);
+        const remaining = Math.max(duration - elapsed, 0);
+
+        document.getElementById("etaText").innerText = remaining;
+        document.getElementById("deliveryProgressBar").style.width = progress + "%";
+        document.getElementById("progressText").innerText = progress + "%";
+
+        document.querySelectorAll("#deliveryTracker li").forEach(li => {
+            const minStep = parseInt(li.dataset.step);
+            li.classList.toggle("list-group-item-success", step >= minStep);
+        });
+    }
+
+    function advanceDelivery() {
+        let step = parseInt(localStorage.getItem(STEP_KEY));
+
+        if (step < PROGRESS_RANGES.length - 1) {
+            step++;
+            localStorage.setItem(STEP_KEY, step);
+
+            const [min, max] = PROGRESS_RANGES[step];
+            const progress = randomInRange(min, max);
+            localStorage.setItem(PROGRESS_KEY, progress);
+
+            const duration = parseInt(localStorage.getItem(DURATION_KEY));
+            const fakeElapsed = Math.floor((progress / 100) * duration);
+            localStorage.setItem(START_KEY, Date.now() - fakeElapsed * 60000);
+        }
+
+        renderDelivery();
+    }
+
+    initDelivery();
+</script>
+
